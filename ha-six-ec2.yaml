@@ -1,0 +1,221 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: Six EC2 HA Infrastructure Deployment
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: devops
+
+  UbuntuAMI:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+
+  # EC2-1: Public Web Server 1
+  WebServer1:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuAMI
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          AssociatePublicIpAddress: true
+          SubnetId: subnet-0779be3f5a24b9a4
+          GroupSet:
+            - sg-080b1fde2472503d9
+            - sg-0f77812ce7af6c66c
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 10
+            VolumeType: gp3
+            DeleteOnTermination: true
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          apt-get update -y
+          apt-get install -y nginx
+          echo "<h1>HA Project - Web Server 1</h1>" > /var/www/html/index.html
+          systemctl enable nginx
+          systemctl restart nginx
+      Tags:
+        - Key: Name
+          Value: HA-Web-Server-1
+        - Key: Project
+          Value: HA-Infrastructure
+
+  # EC2-2: Public Web Server 2
+  WebServer2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuAMI
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          AssociatePublicIpAddress: true
+          SubnetId: subnet-01461e228dd4e100e
+          GroupSet:
+            - sg-080b1fde2472503d9
+            - sg-0f77812ce7af6c66c
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 10
+            VolumeType: gp3
+            DeleteOnTermination: true
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          apt-get update -y
+          apt-get install -y nginx
+          echo "<h1>HA Project - Web Server 2</h1>" > /var/www/html/index.html
+          systemctl enable nginx
+          systemctl restart nginx
+      Tags:
+        - Key: Name
+          Value: HA-Web-Server-2
+        - Key: Project
+          Value: HA-Infrastructure
+
+  # EC2-3: Private MySQL Database Server
+  DatabaseServer:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuAMI
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          AssociatePublicIpAddress: false
+          SubnetId: subnet-06ea05c6089fee440
+          GroupSet:
+            - sg-07ee1fdb182c832c1
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 10
+            VolumeType: gp3
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: HA-MySQL-Database
+        - Key: Project
+          Value: HA-Infrastructure
+
+  # EC2-4: Private Backup Server
+  BackupServer:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuAMI
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          AssociatePublicIpAddress: false
+          SubnetId: subnet-06ea05c6089fee440
+          GroupSet:
+            - sg-0abf2c75b7e27d2a7
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 10
+            VolumeType: gp3
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: HA-Backup-Server
+        - Key: Project
+          Value: HA-Infrastructure
+
+  # EC2-5: Private Prometheus Monitoring Server
+  MonitoringServer:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuAMI
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          AssociatePublicIpAddress: false
+          SubnetId: subnet-03faddcf70ac9205a
+          GroupSet:
+            - sg-0262ccd09747b7645
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 10
+            VolumeType: gp3
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: HA-Monitoring-Server
+        - Key: Project
+          Value: HA-Infrastructure
+
+  # EC2-6: Private Loki Logging Server
+  LoggingServer:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuAMI
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          AssociatePublicIpAddress: false
+          SubnetId: subnet-03faddcf70ac9205a
+          GroupSet:
+            - sg-0b8254af160815919
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 10
+            VolumeType: gp3
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: HA-Logging-Server
+        - Key: Project
+          Value: HA-Infrastructure
+
+Outputs:
+
+  WebServer1InstanceId:
+    Value: !Ref WebServer1
+
+  WebServer2InstanceId:
+    Value: !Ref WebServer2
+
+  DatabaseInstanceId:
+    Value: !Ref DatabaseServer
+
+  BackupInstanceId:
+    Value: !Ref BackupServer
+
+  MonitoringInstanceId:
+    Value: !Ref MonitoringServer
+
+  LoggingInstanceId:
+    Value: !Ref LoggingServer
+
+  WebServer1PublicIP:
+    Value: !GetAtt WebServer1.PublicIp
+
+  WebServer2PublicIP:
+    Value: !GetAtt WebServer2.PublicIp
+
+  DatabasePrivateIP:
+    Value: !GetAtt DatabaseServer.PrivateIp
+
+  BackupPrivateIP:
+    Value: !GetAtt BackupServer.PrivateIp
+
+  MonitoringPrivateIP:
+    Value: !GetAtt MonitoringServer.PrivateIp
+
+  LoggingPrivateIP:
+    Value: !GetAtt LoggingServer.PrivateIp

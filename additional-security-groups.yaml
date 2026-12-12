@@ -1,0 +1,90 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: Additional Security Groups for HA Infrastructure
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+
+  WebServerSG:
+    Type: AWS::EC2::SecurityGroup::Id
+
+  AdminSG:
+    Type: AWS::EC2::SecurityGroup::Id
+
+Resources:
+
+  DatabaseSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: MySQL access from authorized internal servers
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !Ref WebServerSG
+      Tags:
+        - Key: Name
+          Value: Database-SG
+
+  BackupSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Backup server internal communication
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId: !Ref AdminSG
+      Tags:
+        - Key: Name
+          Value: Backup-SG
+
+  MonitoringSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Monitoring server access
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 9090
+          ToPort: 9090
+          SourceSecurityGroupId: !Ref AdminSG
+        - IpProtocol: tcp
+          FromPort: 9100
+          ToPort: 9100
+          SourceSecurityGroupId: !Ref AdminSG
+      Tags:
+        - Key: Name
+          Value: Monitoring-SG
+
+  LoggingSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Centralized logging access
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3100
+          ToPort: 3100
+          SourceSecurityGroupId: !Ref AdminSG
+      Tags:
+        - Key: Name
+          Value: Logging-SG
+
+Outputs:
+
+  DatabaseSGId:
+    Value: !Ref DatabaseSG
+
+  BackupSGId:
+    Value: !Ref BackupSG
+
+  MonitoringSGId:
+    Value: !Ref MonitoringSG
+
+  LoggingSGId:
+    Value: !Ref LoggingSG
